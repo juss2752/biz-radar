@@ -188,6 +188,7 @@ details.raw .d-text{margin-top:6px;font-size:12.5px;line-height:1.62;color:var(-
 .tag.type{background:rgba(119,169,255,.12);color:#B9D0FF}
 .tag.delay{background:var(--amber-dim);color:#FFD9A0}
 .tag.kamco{background:rgba(91,214,200,.14);color:#9AE8DF}
+.tag.listed{background:rgba(245,179,83,.18);color:#FFD9A0;font-weight:700}
 .badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap;letter-spacing:.01em}
 .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
 .st-승인{color:var(--blue);background:var(--blue-dim)}
@@ -444,7 +445,9 @@ window.BIZRADAR = {"meta":{"title":"사업재편기업 레이다","title_en":"RE
   var GROUP_PIN = {};
   (MAP.pins || []).forEach(function (p) { GROUP_PIN[p.id] = p; });
 
-  var state = { region: '전체', mapGroup: null, status: null, delay: null, nonCap: false, onlyStar: false, q: '', mainTarget: false, hasDart: false, profitable: false, highDebt: false };
+  var state = { region: '전체', mapGroup: null, status: null, delay: null, nonCap: false, onlyStar: false, q: '', mainTarget: false, hasDart: false, listed: false, profitable: false, highDebt: false };
+  function isListed(c) { return !!(c.dart && (c.dart.corp_cls === 'Y' || c.dart.corp_cls === 'K' || c.dart.corp_cls === 'N')); }
+  var LISTED_LABEL = { Y: '코스피', K: '코스닥', N: '코넥스' };
   var stars = {};
   var foundStar = false;
 
@@ -505,6 +508,7 @@ window.BIZRADAR = {"meta":{"title":"사업재편기업 레이다","title_en":"RE
     if (state.onlyStar && !stars[c.id]) return false;
     if (state.mainTarget && !isMainTarget(c)) return false;
     if (state.hasDart && !c.dart) return false;
+    if (state.listed && !isListed(c)) return false;
     if (state.profitable && !(c.dart && typeof c.dart.op_profit === 'number' && c.dart.op_profit > 0)) return false;
     if (state.highDebt && !(c.dart && typeof c.dart.debt_ratio === 'number' && c.dart.debt_ratio >= 200)) return false;
     if (state.q) {
@@ -783,6 +787,11 @@ window.BIZRADAR = {"meta":{"title":"사업재편기업 레이다","title_en":"RE
     d2.innerHTML = 'DART 보유<span class="n" data-cnt></span>';
     d2.addEventListener('click', function () { state.hasDart = !state.hasDart; renderAll(true); });
     rowDart.appendChild(d2);
+    var d2b = document.createElement('button');
+    d2b.type = 'button'; d2b.className = 'chip dart'; d2b.id = 'chipListed';
+    d2b.innerHTML = '상장사만<span class="n" data-cnt></span>';
+    d2b.addEventListener('click', function () { state.listed = !state.listed; renderAll(true); });
+    rowDart.appendChild(d2b);
     var d3 = document.createElement('button');
     d3.type = 'button'; d3.className = 'chip dart'; d3.id = 'chipProfit';
     d3.innerHTML = '본업 흑자 <span style="font-weight:500;opacity:.75">(영업이익&gt;0)</span><span class="n" data-cnt></span>';
@@ -828,12 +837,14 @@ window.BIZRADAR = {"meta":{"title":"사업재편기업 레이다","title_en":"RE
     var mb = flagBase('mainTarget');
     var nMain = mb.filter(isMainTarget).length;
     var nDart = flagBase('hasDart').filter(function (c) { return !!c.dart; }).length;
+    var nListed = flagBase('listed').filter(isListed).length;
     var nProfit = flagBase('profitable').filter(function (c) { return c.dart && typeof c.dart.op_profit === 'number' && c.dart.op_profit > 0; }).length;
     var nDebt = flagBase('highDebt').filter(function (c) { return c.dart && typeof c.dart.debt_ratio === 'number' && c.dart.debt_ratio >= 200; }).length;
     function setCnt(id, n) { var el = document.querySelector('#' + id + ' [data-cnt]'); if (el) el.textContent = '(' + n + ')'; }
-    setCnt('chipMainTarget', nMain); setCnt('chipDart', nDart); setCnt('chipProfit', nProfit); setCnt('chipDebt', nDebt);
+    setCnt('chipMainTarget', nMain); setCnt('chipDart', nDart); setCnt('chipListed', nListed); setCnt('chipProfit', nProfit); setCnt('chipDebt', nDebt);
     $('chipMainTarget').classList.toggle('on', state.mainTarget);
     $('chipDart').classList.toggle('on', state.hasDart);
+    $('chipListed').classList.toggle('on', state.listed);
     $('chipProfit').classList.toggle('on', state.profitable);
     $('chipDebt').classList.toggle('on', state.highDebt);
   }
@@ -883,6 +894,7 @@ window.BIZRADAR = {"meta":{"title":"사업재편기업 레이다","title_en":"RE
     if (c.delay_reason) tags += '<span class="tag delay">' + esc(c.delay_reason) + '</span>';
     if (c.kamco_requested) tags += '<span class="tag kamco">KAMCO 유동화 요청</span>';
     if (c.dart) {
+      if (isListed(c)) tags += '<span class="tag listed">' + esc(LISTED_LABEL[c.dart.corp_cls]) + '</span>';
       if (hasFinancials(c)) tags += '<span class="tag dart">DART ' + esc(String(c.dart.bsns_year)) + '</span>';
       if (typeof c.dart.debt_ratio === 'number' && c.dart.debt_ratio >= 200) tags += '<span class="tag debt">부채 200%↑</span>';
     }
